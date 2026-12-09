@@ -30,27 +30,34 @@ public class Scheduler {
                                               List<Schedule> existingSchedules,
                                               List<String> courtDates,
                                               int maxDailySlots) {
+        return schedulePendingCases(cases, judgeMap, courtroomMap, existingSchedules, courtDates,
+                maxDailySlots, new SchedulingStrategy.UrgencyFirstStrategy());
+    }
+
+    public List<Schedule> schedulePendingCases(List<Case> cases,
+                                              Map<String, Judge> judgeMap,
+                                              Map<String, Courtroom> courtroomMap,
+                                              List<Schedule> existingSchedules,
+                                              List<String> courtDates,
+                                              int maxDailySlots,
+                                              SchedulingStrategy strategy) {
+        SchedulingStrategy activeStrategy = (strategy != null)
+                ? strategy
+                : new SchedulingStrategy.UrgencyFirstStrategy();
         List<Schedule> newlyScheduled = new ArrayList<>();
 
-        // 1. Collect pending cases
-        List<Case> pendingCases = new ArrayList<>();
+        // 1. Enqueue pending cases into a PriorityQueue ordered by the active SchedulingStrategy
+        PriorityQueue<Case> pendingQueue = new PriorityQueue<>(activeStrategy.getCaseComparator());
         for (Case c : cases) {
             if (c.getStatus() == CaseStatus.PENDING) {
-                pendingCases.add(c);
+                pendingQueue.offer(c);
             }
         }
-        if (pendingCases.isEmpty()) return newlyScheduled;
+        if (pendingQueue.isEmpty()) return newlyScheduled;
 
-        // 2. Sort by Priority, Urgency Score (Polymorphism), and Duration
-        Comparator<Case> priorityComparator = Comparator
-                .comparing((Case c) -> c.getPriority().getWeight(), Comparator.reverseOrder())
-                .thenComparing(Case::calculateUrgencyScore, Comparator.reverseOrder())
-                .thenComparing(Case::getDurationSlots)
-                .thenComparing(Case::getCaseId);
-        pendingCases.sort(priorityComparator);
-
-        // 3. Search and allocate slots
-        for (Case caseObj : pendingCases) {
+        // 2. Poll cases in priority order and allocate earliest conflict-free slots
+        while (!pendingQueue.isEmpty()) {
+            Case caseObj = pendingQueue.poll();
             List<Judge> eligibleJudges = new ArrayList<>();
             for (Judge j : judgeMap.values()) {
                 if (j.getSpecialization() == caseObj.getRequiredSpecialization()) {

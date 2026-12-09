@@ -39,27 +39,95 @@ public class CourtSimulation {
         
         List<Thread> activeThreads = new ArrayList<>();
 
-        // [Lakshit - 19 Nov 2026] Thread Spawning: Launch concurrent worker threads per operational courtroom
+        // [Lakshit - 19 Nov 2026] Spawn Consumer Worker Threads + Live Clerk Producer + Daemon State Monitor
         int idx = 0;
+        Map<String, CaseDocketQueue<Schedule>> queueMap = new LinkedHashMap<>();
+        Map<String, List<Schedule>> sortedSchedulesMap = new LinkedHashMap<>();
         for (Courtroom cr : courtrooms) {
-            List<Schedule> roomSchedules = roomSchedulesMap.get(cr.getCourtroomId());
+            List<Schedule> roomSchedules = new ArrayList<>(roomSchedulesMap.get(cr.getCourtroomId()));
+            roomSchedules.sort(Comparator.comparingInt(Schedule::getStartSlot));
+            sortedSchedulesMap.put(cr.getCourtroomId(), roomSchedules);
+
+            CaseDocketQueue<Schedule> queue = new CaseDocketQueue<>(Math.max(1, roomSchedules.size()));
+            queueMap.put(cr.getCourtroomId(), queue);
+
             String tc = THREAD_COLORS[idx++ % THREAD_COLORS.length];
-            CourtroomWorker worker = new CourtroomWorker(cr, date, roomSchedules, caseMap, judgeMap, slotDelayMs, tc);
+            CourtroomWorker worker = new CourtroomWorker(cr, date, queue, roomSchedules.size(), caseMap, judgeMap, slotDelayMs, tc);
             Thread roomThread = new Thread(worker, "Thread-" + cr.getCourtroomId());
             activeThreads.add(roomThread);
+            System.out.println("\u001B[90m  [LIFECYCLE] Created " + roomThread.getName() + " (state=" + roomThread.getState() + ")" + R);
             roomThread.start();
         }
 
-        // [Lakshit - 19 Nov 2026] Barrier synchronization: join() all courtroom threads to await day closure
-        for (Thread t : activeThreads) {
+        // Producer thread feeds scheduled cases into each courtroom's guarded docket queue (wait/notifyAll)
+        Thread clerkProducer = new Thread(() -> {
             try {
-                t.join();
+                Thread.sleep(Math.max(20, slotDelayMs / 4L));
+                for (Courtroom cr : courtrooms) {
+                    CaseDocketQueue<Schedule> q = queueMap.get(cr.getCourtroomId());
+                    for (Schedule s : sortedSchedulesMap.get(cr.getCourtroomId())) {
+                        q.produce(s);
+                        Thread.sleep(Math.max(10, slotDelayMs / 6L));
+                    }
+                }
             } catch (InterruptedException e) {
-                System.out.println("\u001B[91m[SIMULATION INTERRUPTED]" + R);
                 Thread.currentThread().interrupt();
-                return;
+            }
+        }, "Thread-Clerk-Producer");
+        activeThreads.add(clerkProducer);
+        clerkProducer.start();
+
+        // Daemon monitor thread tracks live Thread.State transitions without blocking JVM shutdown
+        final boolean[] monitoring = {true};
+        Thread daemonMonitor = new Thread(() -> {
+            try {
+                while (monitoring[0]) {
+                    Thread.sleep(Math.max(80, slotDelayMs));
+                    if (!monitoring[0]) break;
+                    StringBuilder states = new StringBuilder("\u001B[90m  [DAEMON MONITOR] ");
+                    for (Thread t : activeThreads) {
+                        states.append(t.getName()).append("=").append(t.getState()).append(" ");
+                    }
+                    synchronized (System.out) {
+                        System.out.println(states.append(R));
+                    }
+                }
+            } catch (InterruptedException ignored) {
+            }
+        }, "Daemon-Thread-Monitor");
+        daemonMonitor.setDaemon(true);
+        daemonMonitor.start();
+
+        // Barrier synchronization with optional non-blocking Enter key interrupt support
+        for (Thread t : activeThreads) {
+            while (t.isAlive()) {
+                try {
+                    if (System.in.available() > 0) {
+                        while (System.in.available() > 0) {
+                            System.in.read();
+                        }
+                        synchronized (System.out) {
+                            System.out.println("\u001B[91m[SIMULATION] Early adjournment requested — interrupting worker threads..." + R);
+                        }
+                        for (Thread active : activeThreads) {
+                            active.interrupt();
+                        }
+                        break;
+                    }
+                } catch (java.io.IOException ignored) {
+                }
+                try {
+                    t.join(100);
+                } catch (InterruptedException e) {
+                    System.out.println("\u001B[91m[SIMULATION INTERRUPTED]" + R);
+                    Thread.currentThread().interrupt();
+                    monitoring[0] = false;
+                    return;
+                }
             }
         }
+        monitoring[0] = false;
+        daemonMonitor.interrupt();
 
         System.out.println("\n" + bar);
         System.out.printf(C + "| " + G + B + "%-78s" + R + C + " |\n", "ALL COURTROOM THREADS JOINED. SESSIONS CONCLUDED FOR: " + date);
@@ -83,15 +151,8 @@ public class CourtSimulation {
 
         public CourtroomWorker(Courtroom courtroom, String date, List<Schedule> roomSchedules,
                                Map<String, Case> caseMap, Map<String, Judge> judgeMap, int speedDelayMs, String tc) {
-            this.courtroom = courtroom;
-            this.date = date;
-            this.caseMap = caseMap;
-            this.judgeMap = judgeMap;
-            this.speedDelayMs = speedDelayMs;
-            this.tc = tc;
-            this.totalHearings = roomSchedules.size();
-
-            this.docketQueue = new CaseDocketQueue<>(Math.max(1, roomSchedules.size()));
+            this(courtroom, date, new CaseDocketQueue<>(Math.max(1, roomSchedules.size())),
+                    roomSchedules.size(), caseMap, judgeMap, speedDelayMs, tc);
             List<Schedule> sorted = new ArrayList<>(roomSchedules);
             sorted.sort(Comparator.comparingInt(Schedule::getStartSlot));
             for (Schedule s : sorted) {
@@ -101,10 +162,23 @@ public class CourtSimulation {
             }
         }
 
+        public CourtroomWorker(Courtroom courtroom, String date, CaseDocketQueue<Schedule> docketQueue,
+                               int totalHearings, Map<String, Case> caseMap, Map<String, Judge> judgeMap,
+                               int speedDelayMs, String tc) {
+            this.courtroom = courtroom;
+            this.date = date;
+            this.docketQueue = docketQueue;
+            this.totalHearings = totalHearings;
+            this.caseMap = caseMap;
+            this.judgeMap = judgeMap;
+            this.speedDelayMs = speedDelayMs;
+            this.tc = tc;
+        }
+
         @Override
         public void run() {
             String tName = Thread.currentThread().getName();
-            log(String.format("%s>>> [%s]%s %s: Session opened for %s (%d hearing(s) queued)",
+            log(String.format("%s>>> [%s]%s %s: Session opened for %s (%d hearing(s) expected)",
                     B + tc, tName, R, courtroom.getRoomName(), date, totalHearings));
 
             if (totalHearings == 0) {
@@ -112,12 +186,13 @@ public class CourtSimulation {
                 return;
             }
 
-            while (!docketQueue.isEmpty()) {
+            for (int i = 0; i < totalHearings; i++) {
                 Schedule s;
                 try {
                     s = docketQueue.consume();
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
+                    log(String.format("    %s[%s]%s \u001B[91mSession adjourned early via interrupt.%s", tc, tName, R, R));
                     return;
                 }
 

@@ -10,10 +10,10 @@ echo       Court Case Scheduling Simulator (JuriBox)
 echo ============================================================
 echo.
 
-where java >nul 2>&1
+where javac >nul 2>&1
 if %ERRORLEVEL% neq 0 (
-    echo [ERROR] Java is not installed or not found in system PATH.
-    echo Please install Java JDK 8 or higher from https://adoptium.net/
+    echo [ERROR] Java JDK ^(javac^) is not installed or not found in system PATH.
+    echo Please install Java JDK 21 or higher from https://adoptium.net/
     echo.
     pause
     exit /b 1
@@ -24,7 +24,7 @@ if not exist bin (
 )
 
 echo [1/2] Compiling Java source files...
-javac -cp "lib/*" -d bin src\juribox\exception\*.java src\juribox\model\*.java src\juribox\service\*.java src\juribox\app\*.java
+javac -encoding UTF-8 -cp "lib/*" -d bin src\juribox\exception\*.java src\juribox\model\*.java src\juribox\service\*.java src\juribox\app\*.java src\juribox\test\*.java
 set COMPILE_STATUS=%ERRORLEVEL%
 
 if %COMPILE_STATUS% neq 0 (
@@ -33,9 +33,15 @@ if %COMPILE_STATUS% neq 0 (
     exit /b %COMPILE_STATUS%
 )
 
-echo [2/2] Launching JuriBox application...
-echo.
-java -cp "bin;lib/*" juribox.app.Main
+if /I "%~1"=="--test" (
+    echo [2/2] Running JuriBox integration test suite...
+    echo.
+    java -cp "bin;lib/*" -ea juribox.test.SimulatorTest
+) else (
+    echo [2/2] Launching JuriBox application...
+    echo.
+    java -cp "bin;lib/*" juribox.app.Main
+)
 
 echo.
 echo ============================================================

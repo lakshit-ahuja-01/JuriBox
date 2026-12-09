@@ -5,7 +5,7 @@ import java.util.Objects;
 /**
  * Represents a confirmed court hearing schedule binding a case, judge, courtroom, date, and time slots.
  */
-public class Schedule {
+public class Schedule implements Comparable<Schedule> {
     private String scheduleId;
     private String caseId;
     private String judgeId;
@@ -116,6 +116,18 @@ public class Schedule {
         } else {
             return String.format("Slot %d-%d (%d slots)", startSlot, getEndSlot(), durationSlots);
         }
+    }
+
+    @Override
+    public int compareTo(Schedule other) {
+        Objects.requireNonNull(other, "Cannot compare to null Schedule.");
+        int dateCmp = this.date.compareTo(other.date);
+        if (dateCmp != 0) return dateCmp;
+
+        int slotCmp = Integer.compare(this.startSlot, other.startSlot);
+        if (slotCmp != 0) return slotCmp;
+
+        return this.scheduleId.compareTo(other.scheduleId);
     }
 
     @Override
