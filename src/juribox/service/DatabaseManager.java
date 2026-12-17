@@ -17,7 +17,7 @@ public final class DatabaseManager {
     private static final String DEFAULT_DB_URL =
             "jdbc:mysql://localhost:3306/juribox_db?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC";
     private static final String DEFAULT_DB_USER = "root";
-    private static final String DEFAULT_DB_PASSWORD = "your_password";
+    private static final String DEFAULT_DB_PASSWORD = "[PASSWORD]";
 
     private final String dbUrl;
     private final String dbUser;

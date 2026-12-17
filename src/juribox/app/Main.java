@@ -180,19 +180,6 @@ public class Main {
         }
     }
 
-    private static double parseDoubleInput(String raw, String fieldName) {
-        String value = requireNonEmptyInput(raw, fieldName);
-        try {
-            double parsed = Double.parseDouble(value);
-            if (!Double.isFinite(parsed)) {
-                throw new IllegalArgumentException(fieldName + " must be a finite number.");
-            }
-            return parsed;
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(fieldName + " must be a valid number.");
-        }
-    }
-
     private static String parseDateOrDefault(String raw, String defaultDate) {
         String value = (raw == null) ? "" : raw.trim();
         if (value.isEmpty()) {
@@ -208,15 +195,6 @@ public class Main {
     private static String truncateText(String value, int maxLen) {
         if (value == null) return "";
         return value.length() > maxLen ? value.substring(0, maxLen - 3) + "..." : value;
-    }
-
-    private static CaseType parseCaseTypeChoice(String input) {
-        switch (parseIntInput(input, "Case type choice")) {
-            case 1: return CaseType.CIVIL;
-            case 2: return CaseType.CRIMINAL;
-            case 3: return CaseType.PROPERTY;
-            default: throw new IllegalArgumentException("Choose 1 (Civil), 2 (Criminal), or 3 (Property).");
-        }
     }
 
     private static Priority parsePriorityChoice(String input) {
