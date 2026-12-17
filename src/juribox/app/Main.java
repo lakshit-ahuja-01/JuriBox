@@ -54,11 +54,11 @@ public class Main {
             }
         }
 
-        // [Lakshit - 21 Nov 2026] Interactive 13-Option Command Dispatcher Loop
+        // [Lakshit - 21 Nov 2026] Interactive 12-Option Command Dispatcher Loop
         boolean running = true;
         while (running) {
             printMenu();
-            System.out.print(BC + "> Enter choice (1-13): " + R);
+            System.out.print(BC + "> Enter choice (1-12): " + R);
             if (!scanner.hasNextLine()) break;
 
             String choiceStr = scanner.nextLine().trim();
@@ -71,19 +71,18 @@ public class Main {
                     case 4: handleAddCourtroom(); break;
                     case 5: handleViewResources(); break;
                     case 6: handleAutoSchedule(); break;
-                    case 7: handleDailySchedule(); break;
-                    case 8: handleReschedule(); break;
-                    case 9: handleSimulation(); break;
-                    case 10: handleSearchAndPaginate(); break;
-                    case 11: handleManageCase(); break;
-                    case 12: handleCsvAndBatchImport(); break;
-                    case 13:
+                    case 7: handleReschedule(); break;
+                    case 8: handleSimulation(); break;
+                    case 9: handleSearchAndPaginate(); break;
+                    case 10: handleManageCase(); break;
+                    case 11: handleCsvAndBatchImport(); break;
+                    case 12:
                         courtManager.saveData();
                         System.out.println(G + "[SAVED] Schedule exported (TXT & CSV) and synchronized with MySQL. Goodbye!" + R);
                         running = false;
                         break;
                     default:
-                        System.out.println(RD + "[ERROR] Please enter a number between 1 and 13." + R);
+                        System.out.println(RD + "[ERROR] Please enter a number between 1 and 12." + R);
                 }
             } catch (NumberFormatException e) {
                 System.out.println(RD + "[ERROR] Invalid input. Enter a valid number." + R);
@@ -107,13 +106,12 @@ public class Main {
                 counts[0], counts[1], counts[2], counts[3], counts[4]);
         System.out.printf("\n%s\n%s| %s%-68s%s |\n%s| %s%-68s%s |\n%s\n", bar, C, B + W, "COURT SCHEDULER MENU", C, C, D, stats, C, sep);
         String[][] rows = {
-                {" 1.", "Add New Case", " 8.", "Reschedule a Case"},
-                {" 2.", "View All Cases", " 9.", "Live Court Simulation"},
-                {" 3.", "Add Judge", "10.", "Search & Filter Cases (Paged)"},
-                {" 4.", "Add Courtroom", "11.", "Manage Case (Edit/Done/Del)"},
-                {" 5.", "View Judges & Courtrooms", "12.", "CSV & Batch Import/Export"},
-                {" 6.", "Schedule Cases Automatically", "13.", "Save & Exit"},
-                {" 7.", "Daily Schedule & 2D Grid", "   ", ""}
+                {" 1.", "Add New Case", " 7.", "Reschedule a Case"},
+                {" 2.", "View All Cases", " 8.", "Live Court Simulation"},
+                {" 3.", "Add Judge", " 9.", "Search & Filter Cases (Paged)"},
+                {" 4.", "Add Courtroom", "10.", "Manage Case (Edit/Done/Del)"},
+                {" 5.", "View Judges & Courtrooms", "11.", "CSV & Batch Import/Export"},
+                {" 6.", "Schedule Cases Automatically", "12.", "Save & Exit"}
         };
         for (String[] r : rows) {
             System.out.printf(C + "| " + BC + "%s " + W + "%-28s" + C + "| " + BC + "%s " + W + "%-31s" + C + "|" + R + "\n", r[0], r[1], r[2], r[3]);
@@ -352,17 +350,6 @@ public class Main {
             for (String err : conflicts) System.out.println(RD + "  - " + err + R);
         }
         System.out.print(courtManager.getFormattedStatistics());
-    }
-
-    private static void handleDailySchedule() {
-        String defaultDate = courtManager.getDefaultCourtDate();
-        System.out.println(D + "  Available court dates: " + String.join(", ", courtManager.getCourtDates()) + R);
-        System.out.print(BC + "> Enter Date (YYYY-MM-DD, default " + defaultDate + "): " + R);
-        String date = parseDateOrDefault(scanner.nextLine(), defaultDate);
-        System.out.print(courtManager.formatDailySchedule(date));
-        System.out.print(courtManager.formatTimetableGrid(date));
-        System.out.print(courtManager.getFormattedStatistics());
-        System.out.print(courtManager.getStreamAnalyticsReport());
     }
 
     private static void handleReschedule() throws EntityNotFoundException, CourtSchedulingException {
