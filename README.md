@@ -32,7 +32,7 @@ JuriBox/
 └── src/
     └── juribox/
         ├── app/
-        │   └── Main.java                # Interactive 14-option console UI & dispatcher
+        │   └── Main.java                # Interactive 13-option console UI & dispatcher
         ├── exception/
         │   └── CourtSchedulingException.java
         ├── model/
@@ -40,6 +40,7 @@ JuriBox/
         │   ├── CivilCase.java           # Civil domain subtype
         │   ├── CriminalCase.java        # Criminal & high-security subtype
         │   ├── PropertyCase.java        # Property & injunction subtype
+        │   ├── SchedulableResource.java # Abstract base for slot availability & booking
         │   ├── Judge.java               # Judge model, specialization & slot tracking
         │   ├── Courtroom.java           # Courtroom model, security level & slot tracking
         │   ├── Schedule.java            # Comparable booking record
@@ -57,7 +58,7 @@ JuriBox/
 
 ---
 
-## Key Features (14-Option Console Menu)
+## Key Features (13-Option Console Menu)
 
 1. **Case & Resource Registration:** Register, update, complete, cancel, or delete cases, and register/view judges and courtrooms.
 2. **Automated Strategy Scheduling:** Schedule pending cases via `UrgencyFirstStrategy` or `ShortestDurationStrategy` across dynamically generated non-Sunday court dates.
